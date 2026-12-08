@@ -46,9 +46,9 @@
 3 src/main/ai-vault/parse-cache/session-parse-cache-version-files.ts # once per scanner-child database open: probe and prune the few other-version cache files; not Electron main
 1 src/main/ai-vault/parse-cache/session-scanner-sidecar-enrichment.ts
 1 src/main/ai-vault/prompts/session-first-user-prompt-handler.ts
-4 src/main/ai-vault/scan-service/session-scanner-background.ts
+6 src/main/ai-vault/scan-service/session-scanner-background.ts # deleteAiVaultSessionsIfUnchangedInBackground uses one-shot utility process spawn
 3 src/main/ai-vault/scan-service/session-scanner-service-entry-path.ts
-11 src/main/ai-vault/scan-service/session-scanner-service-spawn.ts
+12 src/main/ai-vault/scan-service/session-scanner-service-spawn.ts # deleteAiVaultSessionsIfUnchangedInService uses shared utility process client
 2 src/main/ai-vault/scanners/devin/session-scanner-devin-db.ts
 1 src/main/ai-vault/scanners/hermes/session-scanner-hermes-sources.ts
 1 src/main/ai-vault/scanners/omp/omp-session-root.ts
@@ -1410,6 +1410,7 @@
 2 src/main/workspaces/catalog/repo-worktree-catalog-owner.ts
 5 src/main/workspaces/catalog/repo-worktrees.ts
 1 src/main/workspaces/cleanup/chat-history/deleted-workspace-chat-history.ts
+1 src/main/workspaces/cleanup/chat-history/deleted-workspace-other-agents.ts # calls off-main deleteAiVaultSessionsIfUnchangedInBackground
 3 src/main/workspaces/creation/preparation/worktree-create-preparation-pool.ts
 2 src/main/workspaces/creation/preparation/worktree-create-preparation-stale-cleanup.ts
 2 src/main/workspaces/creation/preparation/worktree-create-preparation.ts
