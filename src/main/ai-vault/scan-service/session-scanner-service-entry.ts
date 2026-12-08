@@ -5,6 +5,7 @@ import type { AiVaultScanWork } from '../../../shared/ai-vault/scanning/ai-vault
 import { isAiVaultTitleAgent } from '../../../shared/ai-vault/contracts/ai-vault-session-title'
 import type { AiVaultListResult } from '../../../shared/ai-vault/contracts/ai-vault-types'
 import { readAiVaultFirstUserPrompt } from '../prompts/session-first-user-prompt-read'
+import { deleteAiVaultSessionsIfUnchanged } from '../deletion/session-delete-if-unchanged'
 import {
   flushSessionParseCachePersist,
   initSessionParseCachePersistence
@@ -81,7 +82,6 @@ let interactiveLane = Promise.resolve()
 function send(message: AiVaultServiceChildMessage): void {
   process.send?.(message)
 }
-
 function titleKey(request: { agent: string; sessionId: string }): string {
   return `${request.agent}\0${request.sessionId}`
 }
@@ -135,10 +135,14 @@ async function executeRequest(request: AiVaultServiceRequest): Promise<AiVaultSe
       }
     }
     if (request.operation === 'firstPrompt') {
-      return {
-        operation: 'firstPrompt',
-        value: await readAiVaultFirstUserPrompt(request.request)
+      return { operation: 'firstPrompt', value: await readAiVaultFirstUserPrompt(request.request) }
+    }
+    if (request.operation === 'deleteSessionsIfUnchanged') {
+      const value = await deleteAiVaultSessionsIfUnchanged(request.request, controller.signal)
+      if (value.deleted > 0) {
+        titleIndex.clear()
       }
+      return { operation: 'deleteSessionsIfUnchanged', value }
     }
     const startedAt = performance.now()
     const { result, work } = await scanReportingProgress(request, controller.signal)
@@ -297,11 +301,7 @@ process.on('message', (raw: AiVaultServiceParentMessage) => {
     return
   }
   if (raw?.type === 'wslDistroNote' && typeof raw.distro === 'string') {
-    if (raw.kind === 'stopped') {
-      noteWslDistroMayHaveStopped(raw.distro)
-    } else {
-      noteWslDistroWoken(raw.distro)
-    }
+    ;(raw.kind === 'stopped' ? noteWslDistroMayHaveStopped : noteWslDistroWoken)(raw.distro)
     return
   }
   if (isAiVaultServiceRequest(raw)) {

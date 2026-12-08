@@ -20,6 +20,10 @@ import type {
 } from '../../../shared/ai-vault/contracts/ai-vault-session-title'
 import { withSpan } from '../../observability/tracer'
 import type { ReadAiVaultFirstUserPromptArgs } from '../prompts/session-first-user-prompt-read'
+import type {
+  DeleteSessionsIfUnchangedRequest,
+  DeleteSessionsIfUnchangedResult
+} from '../deletion/session-delete-if-unchanged'
 
 import { sessionSearchServiceInit } from '../../ai-vault-search/session-search-service-init'
 import { getSessionParseCachePersistenceOptions } from '../parse-cache/session-parse-cache-persistence'
@@ -149,6 +153,16 @@ export function readAiVaultFirstUserPromptInService(
   signal?: AbortSignal
 ): Promise<ReadAiVaultFirstUserPromptResult> {
   return getSharedClient().request({ type: 'request', operation: 'firstPrompt', request }, signal)
+}
+
+export function deleteAiVaultSessionsIfUnchangedInService(
+  request: DeleteSessionsIfUnchangedRequest,
+  signal?: AbortSignal
+): Promise<DeleteSessionsIfUnchangedResult> {
+  return getSharedClient().request(
+    { type: 'request', operation: 'deleteSessionsIfUnchanged', request },
+    signal
+  )
 }
 
 export function searchSessionsInService(
