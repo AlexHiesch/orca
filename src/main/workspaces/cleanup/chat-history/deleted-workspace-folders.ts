@@ -8,10 +8,21 @@ import { buildKnownOrcaWorkspaceLayouts } from '../../../../shared/worktree/visi
 import { isPathAbsentError } from '../../../filesystem/local-file-io/filesystem-path-containment'
 import { readAllWorktreeMetaForHost } from '../../../persistence/host-qualified-worktree-meta'
 import { listWorkspaceCleanupOwnedRepos } from '../workspace-cleanup-run-evidence'
+import {
+  foldName,
+  goneFolderKey,
+  goneFolderOf,
+  identityOf,
+  presence,
+  type FolderIdentity,
+  type GoneFolder
+} from './gone-folder-identity'
 import { FolderSiblingNames } from './gone-folder-sibling-names'
 
+export { goneFolderKey, goneFolderOf, type GoneFolder }
+
 // Folders are compared by filesystem identity, so symlinks, case and Unicode spellings are the OS's call.
-type Identity = string
+type Identity = FolderIdentity
 
 /** Like identityOf, but an error other than absence is `undefined`: protection can't be derived from it. */
 async function provenIdentityOf(path: string): Promise<Identity | null | undefined> {
@@ -19,56 +30,6 @@ async function provenIdentityOf(path: string): Promise<Identity | null | undefin
     (stats) => (stats.isDirectory() && stats.ino !== 0n ? `${stats.dev}:${stats.ino}` : null),
     (error: unknown) => (isPathAbsentError(error) ? null : undefined)
   )
-}
-
-async function identityOf(path: string): Promise<Identity | null> {
-  // Bigint: NTFS file ids exceed 2^53 and would round together; inode 0 means no identity.
-  return stat(path, { bigint: true }).then(
-    (stats) => (stats.isDirectory() && stats.ino !== 0n ? `${stats.dev}:${stats.ino}` : null),
-    () => null
-  )
-}
-
-/** Whether the path exists: a permission or I/O error is `unknown`, never absence. */
-async function presence(path: string): Promise<'present' | 'missing' | 'unknown'> {
-  return lstat(path).then(
-    () => 'present' as const,
-    (error: unknown) => (isPathAbsentError(error) ? 'missing' : 'unknown')
-  )
-}
-
-/** A gone folder: the deepest existing ancestor of a path and the first missing name below it. */
-export type GoneFolder = { ancestor: string; ancestorId: Identity; name: string }
-
-/** Null when the path exists or its state can't be proven; byte-exact, never re-spelled. */
-export async function goneFolderOf(path: string): Promise<GoneFolder | null> {
-  let current = path
-  let name: string | null = null
-  for (;;) {
-    const state = await presence(current)
-    if (state === 'unknown') {
-      return null
-    }
-    if (state === 'present') {
-      const ancestorId = name === null ? null : await identityOf(current)
-      return name !== null && ancestorId ? { ancestor: current, ancestorId, name } : null
-    }
-    const parent = dirname(current)
-    if (parent === current) {
-      return null
-    }
-    name = basename(current)
-    current = parent
-  }
-}
-
-// macOS and Windows names usually ignore case and Unicode form, so protection compares them folded.
-const foldName = (name: string): string =>
-  // Upper then lower folds case pairs one lowercasing misses (final sigma ς and σ are both Σ).
-  process.platform === 'linux' ? name : name.normalize('NFC').toUpperCase().toLowerCase()
-
-export function goneFolderKey(folder: GoneFolder): string {
-  return `${folder.ancestorId}/${foldName(folder.name)}`
 }
 
 /** What Orca still lists: checkouts, folder projects, workspaces and renamed workspaces' earlier paths. */
